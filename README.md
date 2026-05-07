@@ -1,6 +1,9 @@
 # GW-CDS
 
-
+# DEV-SERVER
+IP: 172.16.90.55
+user/pass: ubuntu/Upsc@2025
+path: /home/ubuntu/gw_cds
 
 ## Getting started
 

@@ -1,0 +1,9 @@
+<component name="libraryTable">
+  <library name="DigitalTransformation.GW">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/dist/DigitalTransformation.GW.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>
