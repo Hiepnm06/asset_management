@@ -1,0 +1,91 @@
+<configuration>
+
+  <!-- ====== INTERNAL STATUS (tắt để tránh noise) ====== -->
+  <statusListener class="ch.qos.logback.core.status.NopStatusListener" />
+
+  <!-- ====== PROPERTIES ====== -->
+  <property name="LOG_PATTERN"
+    value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - [traceId=%X{traceId}] %msg%n" />
+
+  <property name="LOG_PATH" value="./logs" />
+
+  <!-- ====== APPENDERS ====== -->
+
+  <!-- Console (dành cho môi trường debug/dev) -->
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>${LOG_PATTERN}</pattern>
+    </encoder>
+  </appender>
+
+  <!-- Rolling file -->
+  <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>${LOG_PATH}/app.log</file>
+
+    <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+      <!-- rotate theo ngày -->
+      <fileNamePattern>${LOG_PATH}/app.%d{yyyy-MM-dd}.log</fileNamePattern>
+
+      <!-- giữ 7 ngày -->
+      <maxHistory>7</maxHistory>
+
+      <!-- tổng dung lượng -->
+      <totalSizeCap>500MB</totalSizeCap>
+    </rollingPolicy>
+
+    <encoder>
+      <pattern>${LOG_PATTERN}</pattern>
+    </encoder>
+  </appender>
+
+  <appender name="ACCESS_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>${LOG_PATH}/access.log</file>
+
+    <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+      <fileNamePattern>${LOG_PATH}/access.%d{yyyy-MM-dd}.log</fileNamePattern>
+      <maxHistory>7</maxHistory>
+    </rollingPolicy>
+
+    <encoder>
+      <!-- chỉ in message (vì Jetty đã format rồi) -->
+      <pattern>%msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <!-- ====== PERFORMANCE (QUAN TRỌNG) ====== -->
+  <!-- Async để tránh block IO -->
+  <appender name="ASYNC_FILE" class="ch.qos.logback.classic.AsyncAppender">
+    <queueSize>8192</queueSize>
+    <discardingThreshold>0</discardingThreshold>
+    <neverBlock>true</neverBlock>
+
+    <appender-ref ref="FILE" />
+  </appender>
+
+  <!-- ====== LOGGERS ====== -->
+
+  <!-- CHẶN Log DEBUG của JETTY -->
+  <logger name="org.eclipse.jetty" level="WARN" />
+
+  <!-- app -->
+  <logger name="com.vn.boltx.gateway" level="INFO" additivity="false">
+    <appender-ref ref="ASYNC_FILE" />
+  </logger>
+
+  <!-- Chỉ dùng khi Debug queue xử lý db không mở khi cho lên production -->
+  <logger name="com.vn.boltx.gateway.tcp.TcpSocketServer" level="DEBUG" additivity="false">
+    <appender-ref ref="CONSOLE" />
+    <appender-ref ref="ASYNC_FILE" />
+  </logger>
+
+  <!-- thông tin truy cập http (được config trong Main class) -->
+  <logger name="http.access" level="INFO" additivity="false">
+    <appender-ref ref="ACCESS_FILE" />
+  </logger>
+
+  <!-- ====== ROOT ====== -->
+  <root level="WARN">
+    <appender-ref ref="ASYNC_FILE" />
+  </root>
+
+</configuration>
