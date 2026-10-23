@@ -38,6 +38,10 @@ public class JsonUtils {
         return objectMapper.readValue(req.getInputStream(), clazz);
     }
 
+    public static <T> T readValue(String jsonString, Class<T> clazz) throws JsonMappingException, JsonProcessingException{
+        return objectMapper.readValue(jsonString, clazz);
+    }
+
     /**
      * Convert JSON String sang JsonNode (Root node)
      * 

@@ -9,8 +9,8 @@ import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.vn.boltx.gateway.db.OracleRepository;
-import com.vn.boltx.gateway.db.connection.OracleDataSourceFactory;
+import com.vn.boltx.gateway.db.PostgreRepository;
+import com.vn.boltx.gateway.db.connection.PostgreDataSourceFactory;
 import com.vn.boltx.gateway.monitor.MonitorHttpServer;
 import com.vn.boltx.gateway.tcp.ConnectionRegistry;
 import com.vn.boltx.gateway.tcp.IpWhitelist;
@@ -24,7 +24,7 @@ public class Main {
 
     public static Properties APP_CONFIG;
 
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] args) throws Exception {
         loadAppConfig();
 
         int socketPort = Integer.parseInt(APP_CONFIG.getProperty("socket.port", "9000"));
@@ -37,18 +37,19 @@ public class Main {
         IpWhitelist ipWhitelist = IpWhitelist.parse(APP_CONFIG.getProperty("socket.ip.whitelist", "*"));
 
         // Start connection pool xử lý phía database
-        HikariDataSource dataSource = OracleDataSourceFactory.create(APP_CONFIG);
-        OracleRepository oracleRepository = new OracleRepository(dataSource);
+        HikariDataSource dataSource2 = PostgreDataSourceFactory.create(APP_CONFIG);
+        PostgreRepository postgreRepository = new PostgreRepository(dataSource2);
+
+        // Khởi tạo worker xử lý message từ socket và gửi vào database
+        ProcessMessageWorker processMessageWorker = new ProcessMessageWorker(postgreRepository, dbWorkerCount,
+                dbQueueCapacity);
 
         ConnectionRegistry registry = new ConnectionRegistry();
 
-        // Khởi tạo worker xử lý message từ socket và gửi vào database
-        ProcessMessageWorker processMessageWorker = new ProcessMessageWorker(oracleRepository, dbWorkerCount, dbQueueCapacity);
-
         TcpSocketServer socketServer = new TcpSocketServer(socketPort, maxPacketSize, registry, ipWhitelist,
                 processMessageWorker, heartbeatTimeoutMs);
-                
-        MonitorHttpServer monitorHttpServer = new MonitorHttpServer(monitorPort, registry, processMessageWorker);
+
+        MonitorHttpServer monitorHttpServer = new MonitorHttpServer(monitorPort, registry, processMessageWorker, postgreRepository);
 
         // Đăng ký shutdown hook để đảm bảo tài nguyên được giải phóng đúng cách
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -56,7 +57,6 @@ public class Main {
                 monitorHttpServer.close();
                 socketServer.close();
                 processMessageWorker.close();
-                dataSource.close();
                 log.info("Socket Server closed");
             } catch (IOException e) {
                 log.warn("Error while shutting down socket server", e);

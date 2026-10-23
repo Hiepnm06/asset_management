@@ -22,8 +22,8 @@ public final class OracleDataSourceFactory {
         config.setMaximumPoolSize(intProperty(properties, "db.pool.maximumPoolSize", 10));
         config.setMinimumIdle(intProperty(properties, "db.pool.minimumIdle", 2));
         config.setConnectionTimeout(longProperty(properties, "db.pool.connectionTimeoutMs", 30000L));
-        config.setIdleTimeout(longProperty(properties, "db.pool.idleTimeoutMs", 600000L));
-        config.setMaxLifetime(longProperty(properties, "db.pool.maxLifetimeMs", 1800000L));
+        config.setIdleTimeout(longProperty(properties, "db.pool.idleTimeoutMs", 300000L));
+        config.setMaxLifetime(longProperty(properties, "db.pool.maxLifetimeMs", 600000L));
 
         return new HikariDataSource(config);
     }

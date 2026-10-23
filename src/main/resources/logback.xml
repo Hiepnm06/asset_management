@@ -18,18 +18,18 @@
     </encoder>
   </appender>
 
-  <!-- Rolling file -->
+    <!-- Rolling file: 10MB mỗi file, archive theo ngày -->
   <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
     <file>${LOG_PATH}/app.log</file>
 
-    <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-      <!-- rotate theo ngày -->
-      <fileNamePattern>${LOG_PATH}/app.%d{yyyy-MM-dd}.log</fileNamePattern>
-
-      <!-- giữ 7 ngày -->
+    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+      <!-- %d{yyyy-MM-dd} = ngày, %i = index (0,1,2,...) khi vượt 10MB -->
+      <fileNamePattern>${LOG_PATH}/app.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+      <!-- mỗi file tối đa 10MB -->
+      <maxFileSize>10MB</maxFileSize>
+      <!-- giữ tối đa 7 ngày -->
       <maxHistory>7</maxHistory>
-
-      <!-- tổng dung lượng -->
+      <!-- tổng dung lượng tối đa -->
       <totalSizeCap>500MB</totalSizeCap>
     </rollingPolicy>
 

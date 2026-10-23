@@ -1,0 +1,228 @@
+package com.vn.boltx.gateway.db;
+
+import java.sql.CallableStatement;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import javax.sql.DataSource;
+
+import org.postgresql.util.PGobject;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.vn.boltx.gateway.utils.JsonUtils;
+
+public class PostgreRepository {
+    private static final String INSERT_CUSTOMER_INFO_SQL = """
+            INSERT INTO analysis.customer_info (
+                external_id,
+                source_system,
+                payload,
+                received_at
+            )
+            VALUES (
+                ?,
+                ?,
+                ?::jsonb,
+                CURRENT_TIMESTAMP
+            )
+            ON CONFLICT (external_id)
+            DO UPDATE
+            SET
+                payload = EXCLUDED.payload,
+                received_at = CURRENT_TIMESTAMP;
+            """;
+
+    private static final String INSERT_ASSET_SQL = """
+            INSERT INTO analysis.asset (
+                external_id,
+                source_system,
+                payload,
+                received_at
+            )
+            VALUES (
+                ?,
+                ?,
+                ?::jsonb,
+                CURRENT_TIMESTAMP
+            )
+            ON CONFLICT (external_id)
+            DO UPDATE
+            SET
+                payload = EXCLUDED.payload,
+                received_at = CURRENT_TIMESTAMP;
+            """;
+
+    private static final String CALL_SP_PROCESS_COMMAND_SQL = """
+            CALL analysis.sp_process_command(?, ?::jsonb, ?)
+            """;
+
+    private final DataSource dataSource;
+
+    public PostgreRepository(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    public int upsertSummaryReport(String tableName, LocalDate rptDate, String jsonData) throws SQLException {
+        return upsertSummaryReport(tableName, rptDate, null, jsonData);
+    }
+
+    public int upsertSummaryReport(String tableName, LocalDate rptDate, String extraCode, String jsonData) throws SQLException {
+
+        String conflictClause;
+        String extraColumn;
+        String extraPlaceholder;
+
+        if (extraCode == null) {
+            conflictClause = "rpt_date";
+            extraColumn = "";
+            extraPlaceholder = "";
+        } else {
+            String extraColumnName = getExtraColumnName(tableName);
+            conflictClause = "rpt_date, " + extraColumnName;
+            extraColumn = extraColumnName + ",";
+            extraPlaceholder = "?::text,";
+        }
+
+        String sql = """
+                INSERT INTO analysis.%s (
+                    rpt_date,
+                    %s payload,
+                    loaded_at,
+                    status
+                )
+                VALUES (
+                    ?::date,
+                    %s ?::jsonb,
+                    NOW(),
+                    'INSERTED'
+                )
+                ON CONFLICT (%s)
+                DO UPDATE SET
+                    payload    = EXCLUDED.payload,
+                    loaded_at  = NOW(),
+                    status     = 'UPDATED';
+                """.formatted(tableName, extraColumn, extraPlaceholder, conflictClause);
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setObject(1, rptDate);
+            int paramIndex = 2;
+            if (extraCode != null) {
+                statement.setString(paramIndex++, extraCode);
+            }
+            statement.setString(paramIndex, jsonData);
+
+            return statement.executeUpdate();
+        }
+    }
+
+    private static String getExtraColumnName(String tableName) {
+        return switch (tableName) {
+            case "summary_report_branch" -> "c_branch_code";
+            case "summary_report_product" -> "c_product_code";
+            case "summary_report_term" -> "c_term";
+            case "summary_report_invest_apartment" -> "apartment_code";
+            case "summary_report_finra_shield" -> "apartment_code";
+            case "summary_report_invest_partner" -> "partner_code";
+            case "summary_report_debt_group" -> "dept_group_code";
+            default -> throw new IllegalArgumentException("Table has no extra column: " + tableName);
+        };
+    }
+
+    public int insertCustomerInfo(String cccd, String source, String jsonData) throws SQLException {
+        return insert(INSERT_CUSTOMER_INFO_SQL, cccd, source, jsonData);
+    }
+
+    public int insertAsset(String cccd, String source, String jsonData) throws SQLException {
+        return insert(INSERT_ASSET_SQL, cccd, source, jsonData);
+    }
+
+    private int insert(String sql, String cccd, String source, String jsonData) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, cccd);
+            statement.setString(2, source);
+            statement.setString(3, jsonData);
+
+            return statement.executeUpdate();
+        }
+    }
+
+    public List<Map<String, Object>> callSpProcessCommand(
+            String command,
+            String jsonInput) throws SQLException {
+
+        try (Connection connection = dataSource.getConnection()) {
+
+            connection.setAutoCommit(false);
+
+            try (CallableStatement statement = connection.prepareCall(CALL_SP_PROCESS_COMMAND_SQL)) {
+
+                statement.setString(1, command);
+
+                if (jsonInput == null) {
+                    statement.setNull(2, Types.OTHER);
+                } else {
+                    statement.setObject(2, jsonInput, Types.OTHER);
+                }
+
+                statement.registerOutParameter(3, Types.OTHER);
+
+                statement.execute();
+
+                try (ResultSet resultSet = (ResultSet) statement.getObject(3)) {
+
+                    List<Map<String, Object>> rows = extractRows(resultSet);
+
+                    connection.commit();
+
+                    return rows;
+                }
+
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            }
+        }
+    }
+
+    private static List<Map<String, Object>> extractRows(ResultSet resultSet) throws SQLException {
+        ResultSetMetaData metaData = resultSet.getMetaData();
+        int columnCount = metaData.getColumnCount();
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        while (resultSet.next()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            for (int i = 1; i <= columnCount; i++) {
+                Object value = resultSet.getObject(i);
+
+                if (value instanceof PGobject pgObject
+                        && "jsonb".equalsIgnoreCase(pgObject.getType())) {
+
+                    try {
+                        value = JsonUtils.readValue(pgObject.getValue(), Object.class);
+                    } catch (JsonProcessingException e) {
+                        throw new SQLException(
+                                "Cannot parse jsonb column: "
+                                        + metaData.getColumnLabel(i),
+                                e);
+                    }
+                }
+                row.put(metaData.getColumnLabel(i), value);
+            }
+            rows.add(row);
+        }
+        return rows;
+    }
+}
