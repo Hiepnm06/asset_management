@@ -1,5 +1,6 @@
 package com.vn.boltx.gateway.db;
 
+import java.sql.Array;
 import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -9,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,7 +64,7 @@ public class PostgreRepository {
             """;
 
     private static final String CALL_SP_PROCESS_COMMAND_SQL = """
-            CALL analysis.sp_process_command(?, ?::jsonb, ?)
+            CALL asset_management.sp_process_command(?, ?::jsonb, ?, ?)
             """;
 
     private final DataSource dataSource;
@@ -161,7 +163,8 @@ public class PostgreRepository {
 
     public List<Map<String, Object>> callSpProcessCommand(
             String command,
-            String jsonInput) throws SQLException {
+            String jsonInput,
+            String email) throws SQLException {
 
         try (Connection connection = dataSource.getConnection()) {
 
@@ -177,11 +180,17 @@ public class PostgreRepository {
                     statement.setObject(2, jsonInput, Types.OTHER);
                 }
 
-                statement.registerOutParameter(3, Types.OTHER);
+                if (email == null) {
+                    statement.setNull(3, Types.VARCHAR);
+                } else {
+                    statement.setString(3, email);
+                }
+
+                statement.registerOutParameter(4, Types.OTHER);
 
                 statement.execute();
 
-                try (ResultSet resultSet = (ResultSet) statement.getObject(3)) {
+                try (ResultSet resultSet = (ResultSet) statement.getObject(4)) {
 
                     List<Map<String, Object>> rows = extractRows(resultSet);
 
@@ -217,6 +226,12 @@ public class PostgreRepository {
                                 "Cannot parse jsonb column: "
                                         + metaData.getColumnLabel(i),
                                 e);
+                    }
+                } else if (value instanceof Array sqlArray) {
+                    try {
+                        value = Arrays.asList((Object[]) sqlArray.getArray());
+                    } finally {
+                        sqlArray.free();
                     }
                 }
                 row.put(metaData.getColumnLabel(i), value);
