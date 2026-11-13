@@ -35,6 +35,7 @@ public class Main {
         int dbWorkerCount = Integer.parseInt(APP_CONFIG.getProperty("db.worker.count", Integer.toString(dbPoolSize)));
         int dbQueueCapacity = Integer.parseInt(APP_CONFIG.getProperty("db.queue.capacity", "10000"));
         IpWhitelist ipWhitelist = IpWhitelist.parse(APP_CONFIG.getProperty("socket.ip.whitelist", "*"));
+        String corsAllowedOrigins = APP_CONFIG.getProperty("cors.allowed-origins", "*");
 
         // Start connection pool xử lý phía database
         HikariDataSource dataSource2 = PostgreDataSourceFactory.create(APP_CONFIG);
@@ -49,7 +50,8 @@ public class Main {
         TcpSocketServer socketServer = new TcpSocketServer(socketPort, maxPacketSize, registry, ipWhitelist,
                 processMessageWorker, heartbeatTimeoutMs);
 
-        MonitorHttpServer monitorHttpServer = new MonitorHttpServer(monitorPort, registry, processMessageWorker, postgreRepository);
+        MonitorHttpServer monitorHttpServer = new MonitorHttpServer(monitorPort, registry, processMessageWorker, postgreRepository,
+                corsAllowedOrigins);
 
         // Đăng ký shutdown hook để đảm bảo tài nguyên được giải phóng đúng cách
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {

@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.example</groupId>
-    <artifactId>socket-gateway</artifactId>
+    <artifactId>asset-management-gw</artifactId>
     <version>1.0.0</version>
 
     <properties>
@@ -81,15 +81,17 @@
 
         <!-- Lib internal tự build -->
         <!-- Gson đi kèm với onelog lib không nên sử dụng tiếp -->
-        <dependency>
-            <groupId>com.vn.internal</groupId>
-            <artifactId>onelog</artifactId>
-            <version>1.0.0</version>
-        </dependency>
+<!--        <dependency>-->
+<!--            <groupId>com.vn.internal</groupId>-->
+<!--            <artifactId>onelog</artifactId>-->
+<!--            <version>1.0.0</version>-->
+<!--        </dependency>-->
         <dependency>
             <groupId>com.vn.internal</groupId>
             <artifactId>basic-component</artifactId>
             <version>1.0.0</version>
+            <scope>system</scope>
+            <systemPath>${project.basedir}/internal_lib/basic-component-1.0.0.jar</systemPath>
         </dependency>
         <!-- End Lib internal tự build -->
 

@@ -34,7 +34,8 @@ public class MonitorHttpServer implements AutoCloseable {
 
     private final Server server;
 
-    public MonitorHttpServer(int port, ConnectionRegistry registry, ProcessMessageWorker dbMessageWorker, PostgreRepository postgreRepository) {
+    public MonitorHttpServer(int port, ConnectionRegistry registry, ProcessMessageWorker dbMessageWorker, PostgreRepository postgreRepository,
+            String corsAllowedOrigins) {
         this.server = new Server(port);
 
         RuntimeMetricsService metricsService = new RuntimeMetricsService();
@@ -49,7 +50,7 @@ public class MonitorHttpServer implements AutoCloseable {
         // Tracing trước để đảm bảo tất cả log đều có traceId kể cả log của CORS
         context.addFilter(new FilterHolder(new TracingFilter()), "/*", dispatches);
         // CORS filter
-        context.addFilter(new FilterHolder(new CorsFilter()), "/*", dispatches);
+        context.addFilter(new FilterHolder(new CorsFilter(corsAllowedOrigins)), "/*", dispatches);
 
         Path webRoot = Path.of("webapp").toAbsolutePath().normalize();
         log.info("Monitor web root: {} (exists={})", webRoot, Files.exists(webRoot));

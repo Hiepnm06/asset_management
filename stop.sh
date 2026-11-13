@@ -1,7 +1,7 @@
 #!/bin/bash
 
-APP_NAME="socket-gateway"
-APP_DIR="/opt/socket-gateway"
+APP_NAME="asset-management-gw"
+APP_DIR="/home/ubuntu/gw-asset-management"
 PID_FILE="$APP_DIR/app.pid"
 
 if [ ! -f "$PID_FILE" ]; then

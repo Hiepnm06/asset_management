@@ -1,8 +1,8 @@
 #!/bin/bash
 
-APP_NAME="socket-gateway"
-JAR_NAME="socket-gateway-1.0.0.jar"
-APP_DIR="/home/ubuntu/gw_cds"
+APP_NAME="asset-management-gw"
+JAR_NAME="asset-management-gw-1.0.0.jar"
+APP_DIR="/home/ubuntu/gw-asset-management"
 PID_FILE="$APP_DIR/app.pid"
 
 cd "$APP_DIR" || exit 1
