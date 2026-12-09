@@ -9,6 +9,7 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.LocalDate;
+import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -202,6 +203,47 @@ public class PostgreRepository {
             } catch (SQLException e) {
                 connection.rollback();
                 throw e;
+            }
+        }
+    }
+
+    public List<String> findEmployeeEmails(Object... employeeIds) throws SQLException {
+        LinkedHashSet<java.util.UUID> ids = new LinkedHashSet<>();
+        if (employeeIds != null) {
+            for (Object employeeId : employeeIds) {
+                if (employeeId == null || employeeId.toString().isBlank()) {
+                    continue;
+                }
+                try {
+                    ids.add(employeeId instanceof java.util.UUID uuid
+                            ? uuid
+                            : java.util.UUID.fromString(employeeId.toString()));
+                } catch (IllegalArgumentException e) {
+                    throw new SQLException("Invalid employee id returned by stored procedure", e);
+                }
+            }
+        }
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+
+        String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        String sql = "SELECT DISTINCT email FROM asset_management.employee WHERE id IN (" + placeholders + ")";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            int index = 1;
+            for (java.util.UUID id : ids) {
+                statement.setObject(index++, id);
+            }
+            try (ResultSet resultSet = statement.executeQuery()) {
+                List<String> emails = new ArrayList<>();
+                while (resultSet.next()) {
+                    String email = resultSet.getString("email");
+                    if (email != null && !email.isBlank() && !emails.contains(email.trim())) {
+                        emails.add(email.trim());
+                    }
+                }
+                return emails;
             }
         }
     }

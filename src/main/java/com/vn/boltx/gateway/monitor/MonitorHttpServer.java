@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vn.boltx.gateway.db.PostgreRepository;
 import com.vn.boltx.gateway.monitor.filters.CorsFilter;
 import com.vn.boltx.gateway.monitor.filters.TracingFilter;
+import com.vn.boltx.gateway.notification.NotificationDispatcher;
 import com.vn.boltx.gateway.servlet.ProcessCommandServlet;
 import com.vn.boltx.gateway.tcp.ConnectionRegistry;
 import com.vn.boltx.gateway.worker.ProcessMessageWorker;
@@ -35,7 +36,8 @@ public class MonitorHttpServer implements AutoCloseable {
     private final Server server;
 
     public MonitorHttpServer(int port, ConnectionRegistry registry, ProcessMessageWorker dbMessageWorker, PostgreRepository postgreRepository,
-            String corsAllowedOrigins) {
+                             NotificationDispatcher notificationDispatcher,
+                             String corsAllowedOrigins) {
         this.server = new Server(port);
 
         RuntimeMetricsService metricsService = new RuntimeMetricsService();
@@ -59,7 +61,7 @@ public class MonitorHttpServer implements AutoCloseable {
 
         context.addServlet(new ServletHolder("default", DefaultServlet.class), "/");
         context.addServlet(new ServletHolder(new MonitorServlet(metricsService, registry, dbMessageWorker)), "/monitor");
-        context.addServlet(new ServletHolder(new ProcessCommandServlet(postgreRepository)), "/backProcess");
+        context.addServlet(new ServletHolder(new ProcessCommandServlet(postgreRepository, notificationDispatcher)), "/backProcess");
 
         this.server.setHandler(context);
     }

@@ -6,6 +6,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Properties;
 
+import com.vn.boltx.gateway.notification.CommandNotificationDispatcher;
+import com.vn.boltx.gateway.notification.NotificationDispatcher;
+import com.vn.boltx.gateway.notification.NotificationMailClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,6 +44,11 @@ public class Main {
         HikariDataSource dataSource2 = PostgreDataSourceFactory.create(APP_CONFIG);
         PostgreRepository postgreRepository = new PostgreRepository(dataSource2);
 
+        NotificationMailClient mailClient = NotificationMailClient.fromProperties(APP_CONFIG);
+        NotificationDispatcher notificationDispatcher =
+                CommandNotificationDispatcher.fromProperties(mailClient, APP_CONFIG, postgreRepository);
+        log.info("Notification dispatcher initialized mode=template ready={}", mailClient.isReady());
+
         // Khởi tạo worker xử lý message từ socket và gửi vào database
         ProcessMessageWorker processMessageWorker = new ProcessMessageWorker(postgreRepository, dbWorkerCount,
                 dbQueueCapacity);
@@ -51,12 +59,13 @@ public class Main {
                 processMessageWorker, heartbeatTimeoutMs);
 
         MonitorHttpServer monitorHttpServer = new MonitorHttpServer(monitorPort, registry, processMessageWorker, postgreRepository,
-                corsAllowedOrigins);
+                notificationDispatcher, corsAllowedOrigins);
 
         // Đăng ký shutdown hook để đảm bảo tài nguyên được giải phóng đúng cách
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             try {
                 monitorHttpServer.close();
+                notificationDispatcher.close();
                 socketServer.close();
                 processMessageWorker.close();
                 log.info("Socket Server closed");

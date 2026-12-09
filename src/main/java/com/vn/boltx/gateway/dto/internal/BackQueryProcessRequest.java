@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 public class BackQueryProcessRequest {
     private String cmd;
     private String group;
+    private String email;
     private ObjectNode data;
 
     public BackQueryProcessRequest() {
@@ -17,7 +18,7 @@ public class BackQueryProcessRequest {
     }
 
     public BackQueryProcessRequest(String user, String cmd, String group, String session,
-            ObjectNode param_header, ObjectNode data) {
+                                   ObjectNode param_header, ObjectNode data) {
         this.cmd = cmd;
         this.group = group;
         this.data = data;
@@ -29,6 +30,10 @@ public class BackQueryProcessRequest {
 
     public String group() {
         return group;
+    }
+
+    public String email() {
+        return email;
     }
 
     public ObjectNode data() {
@@ -49,6 +54,10 @@ public class BackQueryProcessRequest {
 
     public void setGroup(String group) {
         this.group = group;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
     }
 
     public ObjectNode getData() {
