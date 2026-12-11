@@ -26,7 +26,6 @@ Cổng vào duy nhất để gọi logic trong database. Mọi `cmd` đều đư
 ```json
 {
   "cmd": "<tên lệnh>",
-  "group": "<không dùng, có thể bỏ>",
   "data": { }
 }
 ```
@@ -35,7 +34,7 @@ Cổng vào duy nhất để gọi logic trong database. Mọi `cmd` đều đư
 |---|---|---|---|
 | `cmd` | string | Có | Tên lệnh, truyền vào tham số 1 của procedure |
 | `data` | JSON object | Có | Tham số của lệnh. Thiếu `data` thì gateway lỗi NPE và trả `iRc=500` |
-| `group` | string | Không | Có trong DTO nhưng servlet không dùng |
+| `group` | string | Không | Có trong DTO nhưng không dùng |
 
 ### Response
 
@@ -70,6 +69,7 @@ CALL asset_management.sp_process_command(?, ?::jsonb, ?, ?)
 --                               cmd   data    email  OUT refcursor
 ```
 
+- Gateway gọi `asset_management.sp_process_command` trước. Nếu procedure trả SQLState `P0001` với thông báo `Lệnh không được hỗ trợ`, gateway gọi tiếp `approval.sp_process_command` với cùng tham số; các lỗi nghiệp vụ khác không kích hoạt fallback.
 - Tham số 1: `cmd` (text).
 - Tham số 2: `data` dạng chuỗi JSON, ép sang `jsonb`.
 - Tham số 3: `email` (text), lấy từ claim `email` trong JWT ở header `Authorization: Bearer <token>`. Gateway không kiểm tra chữ ký hay hạn token. Không có token hoặc token sai định dạng thì truyền `NULL`.

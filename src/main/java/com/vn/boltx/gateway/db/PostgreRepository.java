@@ -67,6 +67,9 @@ public class PostgreRepository {
     private static final String CALL_SP_PROCESS_COMMAND_SQL = """
             CALL asset_management.sp_process_command(?, ?::jsonb, ?, ?)
             """;
+    private static final String CALL_APPROVAL_SP_PROCESS_COMMAND_SQL = """
+            CALL approval.sp_process_command(?, ?::jsonb, ?, ?)
+            """;
 
     private final DataSource dataSource;
 
@@ -167,11 +170,27 @@ public class PostgreRepository {
             String jsonInput,
             String email) throws SQLException {
 
+        try {
+            return executeSpProcessCommand(CALL_SP_PROCESS_COMMAND_SQL, command, jsonInput, email);
+        } catch (SQLException e) {
+            if (!isUnsupportedCommand(e)) {
+                throw e;
+            }
+            return executeSpProcessCommand(CALL_APPROVAL_SP_PROCESS_COMMAND_SQL, command, jsonInput, email);
+        }
+    }
+
+    private List<Map<String, Object>> executeSpProcessCommand(
+            String sql,
+            String command,
+            String jsonInput,
+            String email) throws SQLException {
+
         try (Connection connection = dataSource.getConnection()) {
 
             connection.setAutoCommit(false);
 
-            try (CallableStatement statement = connection.prepareCall(CALL_SP_PROCESS_COMMAND_SQL)) {
+            try (CallableStatement statement = connection.prepareCall(sql)) {
 
                 statement.setString(1, command);
 
@@ -205,6 +224,12 @@ public class PostgreRepository {
                 throw e;
             }
         }
+    }
+
+    private static boolean isUnsupportedCommand(SQLException exception) {
+        return "P0001".equals(exception.getSQLState())
+                && exception.getMessage() != null
+                && exception.getMessage().contains("Lệnh không được hỗ trợ");
     }
 
     public List<String> findEmployeeEmails(Object... employeeIds) throws SQLException {
